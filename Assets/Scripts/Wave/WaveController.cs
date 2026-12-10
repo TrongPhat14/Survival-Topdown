@@ -17,29 +17,35 @@ public class WaveController : MonoBehaviour
 
     [SerializeField] private WaveData[] waves;
     [SerializeField] private EnemyFactory enemyFactory;
-    [SerializeField] private WaveHUD waveHUD;
     [SerializeField] private Transform spawnPointRoot;
     [SerializeField, Min(0f)] private float preparationDuration = 2f;
     [SerializeField] private bool playOnStart = true;
 
+    [Header("Final Wave Boss")]
+    [SerializeField] private GolemBossController finalBossPrefab;
+    [SerializeField, Min(0f)] private float bossArrivalDelay = 1.2f;
+
     private readonly List<Transform> spawnPoints = new();
     private Coroutine waveRoutine;
     private int aliveEnemyCount;
+    private bool playerDefeated;
 
     public event Action<int> WaveStarted;
     public event Action<int> WaveCompleted;
+    public event Action<int> AliveEnemyCountChanged;
+    public event Action<GolemBossController> ActiveBossChanged;
     public event Action AllWavesCompleted;
 
     public WaveState State { get; private set; } = WaveState.Idle;
     public int CurrentWave { get; private set; }
     public int AliveEnemyCount => aliveEnemyCount;
+    public GolemBossController ActiveBoss { get; private set; }
     public int TotalWaves => waves != null ? waves.Length : 0;
 
     private void Awake()
     {
         CacheSpawnPoints();
         RegisterEnemyPrefabs();
-        waveHUD?.SetState(0, TotalWaves, 0);
     }
 
     private void OnEnable()
@@ -48,6 +54,7 @@ public class WaveController : MonoBehaviour
         {
             enemyFactory.EnemyDefeated += HandleEnemyDefeated;
         }
+        PlayerController.PlayerDied += HandlePlayerDied;
     }
 
     private void Start()
@@ -64,6 +71,8 @@ public class WaveController : MonoBehaviour
         {
             enemyFactory.EnemyDefeated -= HandleEnemyDefeated;
         }
+        PlayerController.PlayerDied -= HandlePlayerDied;
+        SetActiveBoss(null);
 
         if (waveRoutine != null)
         {
@@ -74,14 +83,14 @@ public class WaveController : MonoBehaviour
 
     public void StartWaves()
     {
-        if (waveRoutine != null)
+        if (waveRoutine != null || playerDefeated)
         {
             return;
         }
 
-        if (enemyFactory == null || waveHUD == null || spawnPoints.Count == 0)
+        if (enemyFactory == null || spawnPoints.Count == 0)
         {
-            Debug.LogError("WaveController is missing EnemyFactory, WaveHUD, or spawn points.", this);
+            Debug.LogError("WaveController is missing EnemyFactory or spawn points.", this);
             return;
         }
 
@@ -96,7 +105,7 @@ public class WaveController : MonoBehaviour
 
     private IEnumerator RunWaves()
     {
-        aliveEnemyCount = 0;
+        SetAliveEnemyCount(0);
 
         for (int waveIndex = 0; waveIndex < waves.Length; waveIndex++)
         {
@@ -108,7 +117,6 @@ public class WaveController : MonoBehaviour
 
             CurrentWave = waveIndex + 1;
             State = WaveState.Preparing;
-            waveHUD.SetState(CurrentWave, TotalWaves, aliveEnemyCount);
             WaveStarted?.Invoke(CurrentWave);
 
             if (preparationDuration > 0f)
@@ -120,9 +128,36 @@ public class WaveController : MonoBehaviour
             yield return SpawnWave(wave);
 
             State = WaveState.Fighting;
-            while (aliveEnemyCount > 0)
+            while (aliveEnemyCount > 0 && !playerDefeated)
             {
                 yield return null;
+            }
+
+            if (waveIndex == waves.Length - 1 && finalBossPrefab != null && !playerDefeated)
+            {
+                if (bossArrivalDelay > 0f)
+                {
+                    yield return new WaitForSeconds(bossArrivalDelay);
+                }
+
+                if (playerDefeated || !SpawnFinalBoss())
+                {
+                    waveRoutine = null;
+                    yield break;
+                }
+
+                while (aliveEnemyCount > 0 && !playerDefeated)
+                {
+                    yield return null;
+                }
+
+                SetActiveBoss(null);
+            }
+
+            if (playerDefeated)
+            {
+                waveRoutine = null;
+                yield break;
             }
 
             State = WaveState.Completed;
@@ -146,6 +181,11 @@ public class WaveController : MonoBehaviour
 
             for (int i = 0; i < spawnCount; i++)
             {
+                if (playerDefeated)
+                {
+                    yield break;
+                }
+
                 Transform spawnPoint = spawnPoints[
                     UnityEngine.Random.Range(0, spawnPoints.Count)];
                 EnemyController enemy = enemyFactory.Spawn(
@@ -155,8 +195,7 @@ public class WaveController : MonoBehaviour
 
                 if (enemy != null)
                 {
-                    aliveEnemyCount++;
-                    waveHUD.SetAliveCount(aliveEnemyCount);
+                    SetAliveEnemyCount(aliveEnemyCount + 1);
                 }
 
                 if (group.SpawnInterval > 0f)
@@ -167,10 +206,56 @@ public class WaveController : MonoBehaviour
         }
     }
 
+    private bool SpawnFinalBoss()
+    {
+        Transform spawnPoint = spawnPoints[UnityEngine.Random.Range(0, spawnPoints.Count)];
+        GolemBossController boss = enemyFactory.Spawn(finalBossPrefab, spawnPoint.position, spawnPoint.rotation)
+            as GolemBossController;
+        if (boss == null)
+        {
+            Debug.LogError("The final wave could not spawn its boss.", this);
+            return false;
+        }
+
+        SetAliveEnemyCount(aliveEnemyCount + 1);
+        SetActiveBoss(boss);
+
+        return true;
+    }
+
+    private void HandlePlayerDied()
+    {
+        playerDefeated = true;
+        SetActiveBoss(null);
+    }
+
     private void HandleEnemyDefeated(EnemyController enemy)
     {
-        aliveEnemyCount = Mathf.Max(0, aliveEnemyCount - 1);
-        waveHUD.SetAliveCount(aliveEnemyCount);
+        SetAliveEnemyCount(Mathf.Max(0, aliveEnemyCount - 1));
+        if (enemy == ActiveBoss)
+        {
+            SetActiveBoss(null);
+        }
+    }
+
+    private void SetAliveEnemyCount(int count)
+    {
+        if (aliveEnemyCount != count)
+        {
+            aliveEnemyCount = count;
+            AliveEnemyCountChanged?.Invoke(count);
+        }
+    }
+
+    private void SetActiveBoss(GolemBossController boss)
+    {
+        if (ActiveBoss == boss)
+        {
+            return;
+        }
+
+        ActiveBoss = boss;
+        ActiveBossChanged?.Invoke(boss);
     }
 
     private void CacheSpawnPoints()
@@ -197,6 +282,11 @@ public class WaveController : MonoBehaviour
         if (enemyFactory == null || waves == null)
         {
             return;
+        }
+
+        if (finalBossPrefab != null)
+        {
+            enemyFactory.Register(finalBossPrefab, 1);
         }
 
         foreach (WaveData wave in waves)

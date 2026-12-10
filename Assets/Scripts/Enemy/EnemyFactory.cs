@@ -47,7 +47,7 @@ public class EnemyFactory : MonoBehaviour
         }
     }
 
-    public bool Register(EnemyController prefab)
+    public bool Register(EnemyController prefab, int? prewarmCount = null)
     {
         if (prefab == null)
         {
@@ -59,7 +59,7 @@ public class EnemyFactory : MonoBehaviour
             return true;
         }
 
-        int initialSize = Mathf.Max(1, initialPoolSize);
+        int initialSize = Mathf.Max(1, prewarmCount ?? initialPoolSize);
         int maximumSize = Mathf.Max(initialSize, maxPoolSize);
         PoolEntry entry = new PoolEntry
         {

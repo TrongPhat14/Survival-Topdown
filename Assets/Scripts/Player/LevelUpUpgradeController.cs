@@ -12,11 +12,9 @@ public class LevelUpUpgradeController : MonoBehaviour
     private readonly List<PlayerUpgradeData> availableUpgrades = new List<PlayerUpgradeData>();
     private readonly List<PlayerUpgradeData> choices = new List<PlayerUpgradeData>(ChoiceCount);
     private PlayerProgression progression;
+    private PauseController pauseController;
     private int pendingChoices;
-    private float previousTimeScale = 1f;
-    private bool restoreGameplayInput;
     private bool selectionOpen;
-    private bool gameStateCaptured;
 
     private void Awake()
     {
@@ -67,7 +65,7 @@ public class LevelUpUpgradeController : MonoBehaviour
             progression.LevelsGained -= HandleLevelsGained;
         }
 
-        RestoreGameState();
+        CloseSelection();
     }
 
     private void OnDestroy()
@@ -76,8 +74,6 @@ public class LevelUpUpgradeController : MonoBehaviour
         {
             view.ChoiceSelected -= HandleChoiceSelected;
         }
-
-        RestoreGameState();
     }
 
     private void HandleLevelsGained(int count)
@@ -102,9 +98,16 @@ public class LevelUpUpgradeController : MonoBehaviour
                 continue;
             }
 
-            if (!gameStateCaptured)
+            if (pauseController == null)
             {
-                PauseGame();
+                pauseController = PauseController.Instance;
+                if (pauseController == null)
+                {
+                    Debug.LogError("Level-up choices require a PauseController in the scene.", this);
+                    pendingChoices = 0;
+                    return;
+                }
+                pauseController.RequestPause(this);
             }
 
             selectionOpen = true;
@@ -112,7 +115,7 @@ public class LevelUpUpgradeController : MonoBehaviour
             return;
         }
 
-        RestoreGameState();
+        CloseSelection();
     }
 
     private void BuildChoices()
@@ -150,38 +153,17 @@ public class LevelUpUpgradeController : MonoBehaviour
         ShowNextSelection();
     }
 
-    private void PauseGame()
+    private void CloseSelection()
     {
-        if (gameStateCaptured)
+        if (selectionOpen && view != null)
         {
-            return;
+            view.Hide();
         }
-
-        gameStateCaptured = true;
-        previousTimeScale = Time.timeScale;
-        GameInput gameInput = GameInput.Instance;
-        restoreGameplayInput = gameInput != null && gameInput.enabled;
-        gameInput?.DisableGameplayInput();
-        Time.timeScale = 0f;
-    }
-
-    private void RestoreGameState()
-    {
-        if (!gameStateCaptured)
-        {
-            return;
-        }
-
-        view?.Hide();
         selectionOpen = false;
-        Time.timeScale = previousTimeScale;
-
-        if (restoreGameplayInput)
+        if (pauseController != null)
         {
-            GameInput.Instance?.EnableGameplayInput();
+            pauseController.ReleasePause(this);
         }
-
-        restoreGameplayInput = false;
-        gameStateCaptured = false;
+        pauseController = null;
     }
 }

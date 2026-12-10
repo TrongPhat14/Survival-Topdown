@@ -173,7 +173,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: d8e5748e7bb64652917ae5a57498ba16, type: 2}
+  - {fileID: 2100000, guid: 965a7afefd974b8683599b009841fc9f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -209,7 +209,7 @@ GameObject:
   - component: {fileID: 6153458968939865619}
   - component: {fileID: 2039251234808103834}
   m_Layer: 0
-  m_Name: FireEffect
+  m_Name: PoisonTrail
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -418,7 +418,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startColor:
       serializedVersion: 2
-      minMaxState: 1
+      minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
@@ -1505,9 +1505,9 @@ ParticleSystem:
       maxColor: {r: 1, g: 1, b: 1, a: 1}
       maxGradient:
         serializedVersion: 2
-        key0: {r: 1, g: 0.7087463, b: 0, a: 1}
-        key1: {r: 1, g: 0.6560105, b: 0.5647059, a: 0}
-        key2: {r: 1, g: 1, b: 1, a: 0}
+        key0: {r: 0.73, g: 1, b: 0.27, a: 1}
+        key1: {r: 0.42, g: 0.9, b: 0.12, a: 0}
+        key2: {r: 0.24, g: 0.62, b: 0.08, a: 0}
         key3: {r: 1, g: 1, b: 1, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
         key5: {r: 0, g: 0, b: 0, a: 0}

@@ -29,6 +29,8 @@ public class EnemyController : MonoBehaviour
 
     protected EnemyData Data => data;
     protected Transform Target => target;
+    protected EnemyMotor Motor => motor;
+    protected Animator ModelAnimator => animator;
     protected bool HasLivingTarget =>
         target != null && targetHealth != null && !targetHealth.IsDead;
     protected virtual int AttackAnimationStateHash => MeleeAttackStateHash;
@@ -164,7 +166,16 @@ public class EnemyController : MonoBehaviour
 
     protected virtual void PerformAttack()
     {
-        targetHealth?.TakeDamage(data.AttackDamage);
+        DamageTarget(data.AttackDamage);
+    }
+
+    protected void DamageTarget(float damage)
+    {
+        targetHealth?.TakeDamage(damage);
+    }
+
+    protected virtual void OnCombatStopped()
+    {
     }
 
     protected virtual bool CanDamageTargetAtImpact()
@@ -225,6 +236,7 @@ public class EnemyController : MonoBehaviour
         isDead = true;
         isAttacking = false;
         StopAllCoroutines();
+        OnCombatStopped();
         motor.Stop();
         motor.DisableAgent();
 
@@ -259,6 +271,7 @@ public class EnemyController : MonoBehaviour
         playerDefeated = true;
         isAttacking = false;
         StopAllCoroutines();
+        OnCombatStopped();
         motor.Stop();
 
         if (animator != null)

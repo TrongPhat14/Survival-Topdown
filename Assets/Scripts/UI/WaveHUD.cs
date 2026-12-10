@@ -5,6 +5,7 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public class WaveHUD : MonoBehaviour
 {
+    [SerializeField] private WaveController waveController;
     [SerializeField] private Slider waveProgress;
     [SerializeField] private TMP_Text waveText;
     [SerializeField] private TMP_Text aliveText;
@@ -41,9 +42,31 @@ public class WaveHUD : MonoBehaviour
         waveProgress.SetValueWithoutNotify(value);
     }
 
-    public void SetWave(int currentWave, int totalWaves)
+    private void OnEnable()
     {
-        totalWaves = Mathf.Max(1, totalWaves);
+        if (waveController == null)
+        {
+            return;
+        }
+
+        waveController.WaveStarted += HandleWaveStarted;
+        waveController.AliveEnemyCountChanged += SetAliveCount;
+        HandleWaveStarted(waveController.CurrentWave);
+        SetAliveCount(waveController.AliveEnemyCount);
+    }
+
+    private void OnDisable()
+    {
+        if (waveController != null)
+        {
+            waveController.WaveStarted -= HandleWaveStarted;
+            waveController.AliveEnemyCountChanged -= SetAliveCount;
+        }
+    }
+
+    private void HandleWaveStarted(int currentWave)
+    {
+        int totalWaves = Mathf.Max(1, waveController.TotalWaves);
         currentWave = Mathf.Clamp(currentWave, 0, totalWaves);
         targetProgress = (float)currentWave / totalWaves;
 
@@ -53,7 +76,7 @@ public class WaveHUD : MonoBehaviour
         }
     }
 
-    public void SetAliveCount(int aliveCount)
+    private void SetAliveCount(int aliveCount)
     {
         if (aliveText != null)
         {
@@ -61,9 +84,4 @@ public class WaveHUD : MonoBehaviour
         }
     }
 
-    public void SetState(int currentWave, int totalWaves, int aliveCount)
-    {
-        SetWave(currentWave, totalWaves);
-        SetAliveCount(aliveCount);
-    }
 }

@@ -12,7 +12,6 @@ public class Health : MonoBehaviour
     [SerializeField, Min(1f)] private float maxHealth = 100f;
     [SerializeField, Min(0f)] private float armor;
     private float currentHealth;
-    private bool isPlayer;
 
     public event Action<float, float> HealthChanged;
     public event Action<float, DamageType> Damaged;
@@ -25,7 +24,6 @@ public class Health : MonoBehaviour
 
     private void Awake()
     {
-        isPlayer = GetComponent<PlayerController>() != null;
         ResetHealth();
     }
 
@@ -46,14 +44,8 @@ public class Health : MonoBehaviour
 
         float appliedDamage = Mathf.Min(mitigatedDamage, currentHealth);
         currentHealth = Mathf.Max(0f, currentHealth - appliedDamage);
-        SoundManager.PlayAt(SoundId.Hit, transform.position);
         HealthChanged?.Invoke(currentHealth, maxHealth);
         Damaged?.Invoke(appliedDamage, damageType);
-
-        if (isPlayer)
-        {
-            CameraShake.PlayPlayerDamaged();
-        }
 
         if (IsDead)
         {

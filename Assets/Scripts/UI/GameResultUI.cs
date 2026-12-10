@@ -13,13 +13,17 @@ public class GameResultUI : MonoBehaviour
 {
     private const string VictoryMessage = "VICTORY";
     private const string DefeatMessage = "GAME OVER";
+    private const string RetryLabel = "RETRY";
+    private const string PlayAgainLabel = "PLAY AGAIN";
 
     public static GameResultUI Instance { get; private set; }
 
     [SerializeField] private TMP_Text resultText;
     [SerializeField] private Button playAgainButton;
+    [SerializeField] private TMP_Text playAgainLabel;
 
     private bool resultShown;
+    private bool restartRequested;
 
     private void Awake()
     {
@@ -30,6 +34,10 @@ public class GameResultUI : MonoBehaviour
         }
 
         Instance = this;
+        if (playAgainLabel == null && playAgainButton != null)
+        {
+            playAgainLabel = playAgainButton.GetComponentInChildren<TMP_Text>(true);
+        }
 
         if (playAgainButton != null)
         {
@@ -68,6 +76,11 @@ public class GameResultUI : MonoBehaviour
                 : DefeatMessage;
         }
 
+        if (playAgainLabel != null)
+        {
+            playAgainLabel.SetText(result == GameResult.Victory ? PlayAgainLabel : RetryLabel);
+        }
+
         GameInput.Instance?.DisableGameplayInput();
         SoundManager.Play(result == GameResult.Victory
             ? SoundId.Victory
@@ -77,6 +90,18 @@ public class GameResultUI : MonoBehaviour
 
     public void RestartGame()
     {
+        if (restartRequested)
+        {
+            return;
+        }
+
+        restartRequested = true;
+        if (playAgainButton != null)
+        {
+            playAgainButton.interactable = false;
+        }
+
+        Time.timeScale = 1f;
         Scene activeScene = SceneManager.GetActiveScene();
         SceneManager.LoadScene(activeScene.buildIndex);
     }

@@ -8,7 +8,11 @@ public class PoisonStatusView : MonoBehaviour
 {
     private static readonly int ZTestModeId = Shader.PropertyToID("_ZTestMode");
 
+    [Header("Bubbles")]
+    [SerializeField] private ParticleSystem bubbles;
+
     [Header("Aura")]
+    [SerializeField] private bool showAura = true;
     [SerializeField] private Sprite auraSprite;
     [SerializeField] private Color auraColor = new Color(0.25f, 1f, 0.12f, 0.18f);
     [SerializeField, Min(0.1f)] private float auraDiameter = 1.5f;
@@ -16,30 +20,43 @@ public class PoisonStatusView : MonoBehaviour
     [SerializeField, Min(0.1f)] private float pulseSpeed = 3f;
 
     [Header("Status Label")]
+    [SerializeField] private bool showLabel;
     [SerializeField] private Vector3 labelOffset = new Vector3(0f, 3.2f, 0f);
     [SerializeField] private Color labelColor = new Color(0.45f, 1f, 0.12f, 1f);
 
     private PoisonStatus poisonStatus;
+    private Health health;
     private SpriteRenderer auraRenderer;
     private TMP_Text statusLabel;
     private Camera targetCamera;
     private Vector3 auraBaseScale;
-    private bool isVisible;
 
     private void Awake()
     {
         poisonStatus = GetComponent<PoisonStatus>();
-        CreateAura();
-        CreateLabel();
+        health = GetComponent<Health>();
+
+        if (showAura)
+        {
+            CreateAura();
+        }
+
+        if (showLabel)
+        {
+            CreateLabel();
+        }
+
         SetVisible(false);
+        ClearBubbles();
     }
 
     private void OnEnable()
     {
         poisonStatus.PoisonStarted += HandlePoisonStarted;
         poisonStatus.PoisonEnded += HandlePoisonEnded;
+        health.Died += HandleDeath;
 
-        if (poisonStatus.IsPoisoned)
+        if (poisonStatus.IsPoisoned && !health.IsDead)
         {
             HandlePoisonStarted();
         }
@@ -49,31 +66,34 @@ public class PoisonStatusView : MonoBehaviour
     {
         poisonStatus.PoisonStarted -= HandlePoisonStarted;
         poisonStatus.PoisonEnded -= HandlePoisonEnded;
-        SetVisible(false);
+        health.Died -= HandleDeath;
+        HandleDeath();
     }
 
     private void Update()
     {
-        if (!isVisible)
+        if (auraRenderer != null && auraRenderer.gameObject.activeSelf)
         {
-            return;
+            float pulse = 1f + Mathf.Sin(Time.time * pulseSpeed) * pulseAmount;
+            auraRenderer.transform.localScale = auraBaseScale * pulse;
+
+            float normalizedPulse = pulseAmount > Mathf.Epsilon
+                ? (pulse + pulseAmount - 1f) / (2f * pulseAmount)
+                : 0.5f;
+            Color color = auraColor;
+            color.a *= Mathf.Lerp(0.7f, 1f, normalizedPulse);
+            auraRenderer.color = color;
         }
 
-        float pulse = 1f + Mathf.Sin(Time.time * pulseSpeed) * pulseAmount;
-        auraRenderer.transform.localScale = auraBaseScale * pulse;
-
-        float normalizedPulse = pulseAmount > Mathf.Epsilon
-            ? (pulse + pulseAmount - 1f) / (2f * pulseAmount)
-            : 0.5f;
-        Color color = auraColor;
-        color.a *= Mathf.Lerp(0.7f, 1f, normalizedPulse);
-        auraRenderer.color = color;
-        statusLabel.SetText("POISON  {0:0.0}s", poisonStatus.RemainingDuration);
+        if (statusLabel != null && statusLabel.gameObject.activeSelf)
+        {
+            statusLabel.SetText("POISON  {0:0.0}s", poisonStatus.RemainingDuration);
+        }
     }
 
     private void LateUpdate()
     {
-        if (!isVisible)
+        if (statusLabel == null || !statusLabel.gameObject.activeSelf)
         {
             return;
         }
@@ -100,17 +120,39 @@ public class PoisonStatusView : MonoBehaviour
     private void HandlePoisonStarted()
     {
         SetVisible(true);
+
+        if (bubbles != null && !bubbles.isEmitting)
+        {
+            bubbles.Play(false);
+        }
     }
 
     private void HandlePoisonEnded()
     {
         SetVisible(false);
+
+        if (bubbles != null)
+        {
+            bubbles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+        }
+    }
+
+    private void HandleDeath()
+    {
+        SetVisible(false);
+        ClearBubbles();
+    }
+
+    private void ClearBubbles()
+    {
+        if (bubbles != null)
+        {
+            bubbles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
     }
 
     private void SetVisible(bool visible)
     {
-        isVisible = visible;
-
         if (auraRenderer != null)
         {
             auraRenderer.gameObject.SetActive(visible);

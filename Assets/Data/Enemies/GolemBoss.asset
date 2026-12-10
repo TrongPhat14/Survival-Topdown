@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6bdd654b8cf4ae59401aa5df24f79d5, type: 3}
+  m_Name: GolemBoss
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyData
+  displayName: Stone Golem
+  maxHealth: 850
+  moveSpeed: 3.3
+  repathInterval: 0.2
+  attackRange: 2.35
+  attackDuration: 2.05
+  damageDelay: 0.9
+  attackDamage: 42
+  destroyDelay: 1.7
+  experienceReward: 0

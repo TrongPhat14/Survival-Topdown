@@ -18,6 +18,7 @@ public class GameInput : MonoBehaviour
     private InputAction attackAction;
     private InputAction blastAction;
     private InputAction repulseAction;
+    private bool gameplayPaused;
 
     private void Awake()
     {
@@ -47,7 +48,10 @@ public class GameInput : MonoBehaviour
         attackAction.canceled += HandleAttackCanceled;
         blastAction.performed += HandleBlastPerformed;
         repulseAction.performed += HandleRepulsePerformed;
-        inputActions.Enable();
+        if (!gameplayPaused)
+        {
+            inputActions.Player.Enable();
+        }
     }
 
     private void OnDisable()
@@ -98,6 +102,24 @@ public class GameInput : MonoBehaviour
         if (!enabled)
         {
             enabled = true;
+        }
+    }
+
+    internal void SetGameplayPaused(bool paused)
+    {
+        gameplayPaused = paused;
+        if (inputActions == null || !isActiveAndEnabled)
+        {
+            return;
+        }
+
+        if (paused)
+        {
+            inputActions.Player.Disable();
+        }
+        else
+        {
+            inputActions.Player.Enable();
         }
     }
 

@@ -72,6 +72,7 @@ public class SoundManager : MonoBehaviour
 
     private readonly Dictionary<SoundId, SoundEntry> soundLookup = new();
     private readonly Dictionary<SoundId, AudioSource> loopingSources = new();
+    private readonly Dictionary<AudioSource, float> sourceBaseVolumes = new();
     private readonly List<AudioSource> sources = new();
 
     public float MasterVolume => masterVolume;
@@ -117,6 +118,14 @@ public class SoundManager : MonoBehaviour
     public void SetMasterVolume(float value)
     {
         masterVolume = Mathf.Clamp01(value);
+
+        foreach (KeyValuePair<AudioSource, float> sourceEntry in sourceBaseVolumes)
+        {
+            if (sourceEntry.Key != null)
+            {
+                sourceEntry.Key.volume = sourceEntry.Value * masterVolume;
+            }
+        }
     }
 
     private bool PlayInternal(SoundId id, Vector3 position, bool force2D)
@@ -192,7 +201,8 @@ public class SoundManager : MonoBehaviour
         source.transform.position = position;
         source.clip = clip;
         source.loop = loop;
-        source.volume = entry.Volume * masterVolume;
+        sourceBaseVolumes[source] = entry.Volume;
+        source.volume = sourceBaseVolumes[source] * masterVolume;
         source.pitch = entry.Pitch;
         source.spatialBlend = force2D ? 0f : entry.SpatialBlend;
         source.minDistance = entry.MinDistance;
@@ -262,6 +272,7 @@ public class SoundManager : MonoBehaviour
 
         loopingSources.Clear();
         soundLookup.Clear();
+        sourceBaseVolumes.Clear();
         sources.Clear();
     }
 }
